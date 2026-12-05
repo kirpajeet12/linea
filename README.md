@@ -6,7 +6,7 @@ Linea is low-cost 2D CAD that Claude can draw in. It opens DXF and DWG files and
 
 **Website:** https://linea.getcrewbrew.com
 
-Get the installers from the [latest release](https://github.com/kirpajeet12/linea-releases/releases/latest):
+Get the installers from the [latest release](https://github.com/kirpajeet12/linea/releases/latest):
 
 | System | File |
 | --- | --- |
