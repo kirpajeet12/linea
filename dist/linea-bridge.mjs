@@ -66,7 +66,8 @@ var HELP = `Commands (points: x,y  @dx,dy  @len<angle):
   layout [NAME|model]   layout new [NAME] [A3] [portrait]   layout delete|rename|paper ...
   mview [corner1 corner2] [1:50] [center x,y]   vpscale 1:50   vplock on|off   vpcenter x,y   (in a layout)
   titleblock ["project"] ["sheet title"] ["sheet no"] ["drawn by"]     save [r12]
-  plot [A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D] [fit|1:100] [portrait|landscape] ["title"]  (PDF)
+  plot [display|extents|window x0,y0 x1,y1] [A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D] [fit|1:100] [portrait|landscape] ["title"]  (PDF)
+  plot layout NAME   (a layout sheet at 1:1; plain plot in a layout tab prints that sheet)
   select all | layer NAME | last | none     delete      erase all
   units mm|cm|m|in|ft          zoom extents (ze)   undo   redo   help
 AutoLISP (command line or LISP tab): (expressions)   appload   !variable   NAME of a loaded (defun c:NAME ...)`;
@@ -238,8 +239,8 @@ var TOOLS = [
   { name: "linea_save_svg", description: "Save the current drawing as an SVG image on disk.", inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
   {
     name: "linea_save_pdf",
-    description: "Plot the drawing to a vector PDF on disk with a title block. paper: A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D; scale: 'fit' or a number N for 1:N; orientation: auto|landscape|portrait.",
-    inputSchema: { type: "object", properties: { path: { type: "string" }, paper: { type: "string" }, scale: { type: ["string", "number"] }, orientation: { type: "string" }, title: { type: "string" } }, required: ["path"] }
+    description: "Plot the drawing to a vector PDF on disk with a title block. paper: A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D; scale: 'fit' or a number N for 1:N; orientation: auto|landscape|portrait. area: extents (whole drawing, default), display (what is on screen in Linea now) or window with corners [x0,y0,x1,y1]. layout: plot that paper space layout at 1:1 instead.",
+    inputSchema: { type: "object", properties: { path: { type: "string" }, area: { type: "string", enum: ["extents", "display", "window"] }, window: { type: "array", items: { type: "number" }, minItems: 4, maxItems: 4 }, layout: { type: "string" }, paper: { type: "string" }, scale: { type: ["string", "number"] }, orientation: { type: "string" }, title: { type: "string" } }, required: ["path"] }
   },
   { name: "linea_open_dwg", description: "Open a DWG file from disk in Linea (converted with LibreDWG inside Linea; needs internet the first time to load the reader).", inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
   { name: "linea_clear", description: "Start a new empty drawing (can be undone in Linea).", inputSchema: { type: "object", properties: {} } },
@@ -290,6 +291,9 @@ Drawing now has ${r.objects} objects.`;
     case "linea_save_pdf": {
       const p = resolve(a.path);
       const args = [];
+      if (a.layout) args.push("layout", String(a.layout));
+      if (a.area === "window" && Array.isArray(a.window)) args.push("window", `${Number(a.window[0])},${Number(a.window[1])}`, `${Number(a.window[2])},${Number(a.window[3])}`);
+      else if (a.area === "display" || a.area === "extents") args.push(a.area);
       if (a.paper) args.push(String(a.paper));
       if (a.scale !== void 0) args.push(a.scale === "fit" ? "fit" : `1:${a.scale}`);
       if (a.orientation) args.push(a.orientation);

@@ -109,8 +109,8 @@ const TOOLS = [
   { name: "linea_open_dxf", description: "Open a DXF file from disk in Linea (for example one made by DXF Drafter or AutoCAD).", inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
   { name: "linea_save_dxf", description: "Save the current Linea drawing to a DXF file on disk (R12, opens in AutoCAD, BricsCAD, LibreCAD, DraftSight).", inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
   { name: "linea_save_svg", description: "Save the current drawing as an SVG image on disk.", inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
-  { name: "linea_save_pdf", description: "Plot the drawing to a vector PDF on disk with a title block. paper: A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D; scale: 'fit' or a number N for 1:N; orientation: auto|landscape|portrait.",
-    inputSchema: { type: "object", properties: { path: { type: "string" }, paper: { type: "string" }, scale: { type: ["string", "number"] }, orientation: { type: "string" }, title: { type: "string" } }, required: ["path"] } },
+  { name: "linea_save_pdf", description: "Plot the drawing to a vector PDF on disk with a title block. paper: A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D; scale: 'fit' or a number N for 1:N; orientation: auto|landscape|portrait. area: extents (whole drawing, default), display (what is on screen in Linea now) or window with corners [x0,y0,x1,y1]. layout: plot that paper space layout at 1:1 instead.",
+    inputSchema: { type: "object", properties: { path: { type: "string" }, area: { type: "string", enum: ["extents", "display", "window"] }, window: { type: "array", items: { type: "number" }, minItems: 4, maxItems: 4 }, layout: { type: "string" }, paper: { type: "string" }, scale: { type: ["string", "number"] }, orientation: { type: "string" }, title: { type: "string" } }, required: ["path"] } },
   { name: "linea_open_dwg", description: "Open a DWG file from disk in Linea (converted with LibreDWG inside Linea; needs internet the first time to load the reader).", inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
   { name: "linea_clear", description: "Start a new empty drawing (can be undone in Linea).", inputSchema: { type: "object", properties: {} } },
   { name: "linea_run_lisp", description: "Run AutoLISP code in the open Linea drawing (sandboxed interpreter: no disk or network). Good for loops, parametric or calculated geometry. Supports defun/setq/lists/math/strings, (command \"LINE\" '(0 0) '(100 0) \"\"), entmake/entget/entmod, ssget \"X\" with filters, tblsearch, getvar/setvar. Angles are radians. Defining (defun c:NAME ...) adds a command the person can type. Avoid getpoint/entsel unless the person is at the computer: they wait for a click. Returns printed output and the last value.",
@@ -137,6 +137,9 @@ async function callTool(name: string, a: any): Promise<string> {
     case "linea_save_svg": { const p = resolve(a.path); const r = await send("svg"); writeFileSync(p, r.svg); return `Saved ${p}`; }
     case "linea_save_pdf": {
       const p = resolve(a.path); const args: string[] = [];
+      if (a.layout) args.push("layout", String(a.layout));
+      if (a.area === "window" && Array.isArray(a.window)) args.push("window", `${Number(a.window[0])},${Number(a.window[1])}`, `${Number(a.window[2])},${Number(a.window[3])}`);
+      else if (a.area === "display" || a.area === "extents") args.push(a.area);
       if (a.paper) args.push(String(a.paper)); if (a.scale !== undefined) args.push(a.scale === "fit" ? "fit" : `1:${a.scale}`); if (a.orientation) args.push(a.orientation); if (a.title) args.push(a.title);
       const r = await send("pdf", { args }); writeFileSync(p, r.pdf, "latin1"); return `Saved ${p}`;
     }

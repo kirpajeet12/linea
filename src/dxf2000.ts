@@ -211,8 +211,10 @@ export function writeDXF2000(dwg: Drawing): string {
   const layoutObj = (h: string, name: string, tab: number, recH: string, wmm: number, hmm: number, pu: number, lim: [number, number, number, number], flags: number, vp?: string) => {
     w(0, "LAYOUT"); w(5, h); w(330, D.layout); w(100, "AcDbPlotSettings"); w(1, ""); w(2, "none_device"); w(4, mediaName(wmm, hmm)); w(6, "");
     // No margins; the plot origin puts paper (0,0) where it sits on Linea's sheet.
-    for (const c of [40, 41, 42, 43]) w(c, 0); w(44, f6(wmm)); w(45, f6(hmm)); w(46, f6(-lim[0] * pu)); w(47, f6(-lim[1] * pu)); for (const c of [48, 49, 140, 141]) w(c, 0); w(142, 1); w(143, 1);
-    w(70, flags); w(72, pu === 25.4 ? 0 : 1); w(73, 0); w(74, 5); w(7, ""); w(75, 16); w(76, 0); w(77, 2); w(78, 300); w(147, 1); w(148, 0); w(149, 0);
+    for (const c of [40, 41, 42, 43]) w(c, 0); w(44, f6(wmm)); w(45, f6(hmm)); w(46, f6(-lim[0] * pu)); w(47, f6(-lim[1] * pu)); for (const c of [48, 49, 140, 141]) w(c, 0);
+    // The plot scale carries how many mm one paper-space unit is (1 for mm sheets, 25.4 for inch sheets, other for scaled sheets).
+    const inch = Math.abs(pu / 25.4 - Math.round(pu / 25.4)) < 1e-9 && pu >= 25.4; w(142, f6(inch ? pu / 25.4 : pu)); w(143, 1);
+    w(70, flags); w(72, inch ? 0 : 1); w(73, 0); w(74, 5); w(7, ""); w(75, 16); w(76, 0); w(77, 2); w(78, 300); w(147, 1); w(148, 0); w(149, 0);
     w(100, "AcDbLayout"); w(1, name); w(70, 1); w(71, tab); w(10, f6(lim[0])); w(20, f6(lim[1])); w(11, f6(lim[2])); w(21, f6(lim[3]));
     w(12, 0); w(22, 0); w(32, 0); w(14, 1e20); w(24, 1e20); w(34, 1e20); w(15, -1e20); w(25, -1e20); w(35, -1e20); w(146, 0);
     w(13, 0); w(23, 0); w(33, 0); w(16, 1); w(26, 0); w(36, 0); w(17, 0); w(27, 1); w(37, 0); w(76, 0); w(330, recH); if (vp) w(331, vp);

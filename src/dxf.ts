@@ -178,6 +178,11 @@ export function readDXF(text: string, dwg: Drawing): ImportReport {
     const lw = lwOf(t); if (lw !== undefined) l.lw = lw;
     if (str(t, 290).trim() === "0" || /^defpoints$/i.test(l.name)) l.plot = false;
   }
+  // LibreDWG marks every layer "no plot" when it converts some older DWGs (seen on R2000 files),
+  // which made their PDFs come out blank. A drawing where no layer plots is never what the author
+  // meant, so trust the layers again.
+  const named = tbl.filter((t) => t.type === "LAYER" && str(t, 2) && !/^defpoints$/i.test(str(t, 2))).map((t) => dwg.layer(str(t, 2)));
+  if (named.length && named.every((l) => l.plot === false)) named.forEach((l) => delete l.plot);
 
   // Blocks
   const blocks: Record<string, { base: Pt; ents: RawEnt[]; flags: number }> = {};
@@ -486,12 +491,24 @@ interface LayoutInfo { name: string; tab: number; block: string; paper: string; 
 function layoutInfo(o: RawEnt): LayoutInfo {
   const k = o.codes.findIndex((c) => c[0] === 100 && c[1] === "AcDbLayout");
   const ps: RawEnt = { type: "", codes: k >= 0 ? o.codes.slice(0, k) : o.codes }, lay: RawEnt = { type: "", codes: k >= 0 ? o.codes.slice(k) : [] };
-  const pu = num(ps, 72, 1) === 0 ? 25.4 : 1, rot = num(ps, 73) % 2;
+  // mm per paper-space unit: the paper unit (72) times the plot scale. A sheet set up "1 mm = 0.25 units"
+  // (142/143, or 147 when a standard scale is ticked) has paper space drawn 4x smaller than the sheet.
+  const flags = num(ps, 70), ratio = flags & 16 ? num(ps, 147, 1) : num(ps, 142, 1) / (num(ps, 143, 1) || 1);
+  const pu = (num(ps, 72, 1) === 0 ? 25.4 : 1) * (ratio > 0 && isFinite(ratio) ? ratio : 1), rot = num(ps, 73) % 2;
   let wmm = num(ps, 44), hmm = num(ps, 45); if (rot) [wmm, hmm] = [hmm, wmm];
   const [ml, mb, mr, mt] = [40, 41, 42, 43].map((c) => num(ps, c)), ox0 = num(ps, 46), oy0 = num(ps, 47);
-  const ox = -(rot ? mb : ml) - ox0, oy = -(rot ? mr : mb) - oy0;
   if (!(wmm > 0 && hmm > 0)) { const lim = [num(lay, 10), num(lay, 20), num(lay, 11), num(lay, 21)]; wmm = (lim[2] - lim[0]) * pu || 420; hmm = (lim[3] - lim[1]) * pu || 297; }
-  return { name: str(lay, 1), tab: num(lay, 71), block: str(lay, 330).toUpperCase(), paper: paperFor(wmm, hmm), w: wmm / pu, h: hmm / pu, ox: ox / pu, oy: oy / pu, pu };
+  const w = wmm / pu, h = hmm / pu;
+  // Paper (0,0) sits at the margin plus the plot offset, unless the sheet plots a window or the
+  // extents (74 = 4, or 0/1): then that area is what lands on the sheet, centred when flag 4 says so.
+  let ox = (-(rot ? mb : ml) - ox0) / pu, oy = (-(rot ? mr : mb) - oy0) / pu;
+  const type = num(ps, 74, 5);
+  const area = type === 4 ? [num(ps, 48), num(ps, 49), num(ps, 140), num(ps, 141)] : type <= 1 ? [num(lay, 14), num(lay, 24), num(lay, 15), num(lay, 25)] : null;
+  if (area && area.every((v) => Math.abs(v) < 1e19) && area[0] !== area[2] && area[1] !== area[3]) {
+    const [x0, y0, x1, y1] = [Math.min(area[0], area[2]), Math.min(area[1], area[3]), Math.max(area[0], area[2]), Math.max(area[1], area[3])];
+    if (flags & 4) { ox = (x0 + x1) / 2 - w / 2; oy = (y0 + y1) / 2 - h / 2; } else { ox += x0; oy += y0; }
+  }
+  return { name: str(lay, 1), tab: num(lay, 71), block: str(lay, 330).toUpperCase(), paper: paperFor(wmm, hmm), w, h, ox, oy, pu };
 }
 /** R12 and other files without LAYOUT objects: the paper limits, else the size of what's drawn. */
 function sheetFromLimits(hdr: Pair[], list: RawEnt[]): LayoutInfo {

@@ -7,14 +7,23 @@ import { PAPERS, UNIT_MM } from "./layout";
 import { dashArray, isContinuous, standardLinetype, patternLength, DEFAULT_LW } from "./linetype";
 export { PAPERS } from "./layout";
 
-export interface PlotOptions { paper?: string; scale?: "fit" | number /* drawing units per paper unit, e.g. 100 for 1:100 */; orientation?: "portrait" | "landscape" | "auto"; title?: string; layout?: string }
+export type Box = { x0: number; y0: number; x1: number; y1: number };
+/** What goes on the page: everything (extents), what is on screen now (display, the app fills `window`), or a picked window. */
+export type PlotArea = "extents" | "display" | "window";
+export interface PlotOptions { paper?: string; scale?: "fit" | number /* drawing units per paper unit, e.g. 100 for 1:100 */; orientation?: "portrait" | "landscape" | "auto"; title?: string; layout?: string; area?: PlotArea; window?: Box }
 
-/** Parse `plot` command arguments: A3 1:100 landscape "Title", or layout NAME. */
+/** Parse `plot` command arguments: A3 1:100 landscape "Title" display|extents|window X0,Y0 X1,Y1, or layout NAME. */
 export function parsePlotArgs(args: string[]): PlotOptions {
   const o: PlotOptions = { paper: "A3", scale: "fit", orientation: "auto" };
   for (let i = 0; i < args.length; i++) {
     const a = args[i], u = a.toUpperCase();
     if (/^layout$/i.test(a) && args[i + 1]) o.layout = args[++i];
+    else if (/^(display|extents)$/i.test(a)) o.area = a.toLowerCase() as PlotArea;
+    else if (/^window$/i.test(a)) {
+      const c = [args[i + 1], args[i + 2]].map((s) => (s ?? "").split(",").map(Number));
+      if (c.some((q) => q.length !== 2 || !q.every(isFinite))) throw new Error("plot window: give two corners, like window 0,0 100,50");
+      o.area = "window"; o.window = { x0: Math.min(c[0][0], c[1][0]), y0: Math.min(c[0][1], c[1][1]), x1: Math.max(c[0][0], c[1][0]), y1: Math.max(c[0][1], c[1][1]) }; i += 2;
+    }
     else if (PAPERS[u]) o.paper = u;
     else if (/^1:\d+(\.\d+)?$/.test(a)) o.scale = Number(a.split(":")[1]);
     else if (/^fit$/i.test(a)) o.scale = "fit";
@@ -118,8 +127,21 @@ function pdfFile(pw: number, ph: number, content: string) {
 /** Plot model space on a sheet with Linea's simple title strip. */
 export function plotPDF(dwg: Drawing, opts: PlotOptions = {}): { pdf: string; info: string } {
   if (opts.layout) { const L = dwg.layout(opts.layout); if (!L) throw new Error(`plot: no layout called ${opts.layout}`); return plotLayout(dwg, L); }
-  const ents = dwg.modelEntities().filter((e) => plots(dwg, e));
-  const b = bbox(ents) ?? { x0: 0, y0: 0, x1: 100, y1: 100 };
+  useBlocks(dwg); // block extents need this drawing's blocks, before bbox below
+  const all = dwg.modelEntities(), area = opts.area ?? "extents";
+  let ents = all.filter((e) => plots(dwg, e));
+  let b: Box | null;
+  if (area === "extents") b = bbox(ents);
+  else {
+    if (!opts.window) throw new Error(area === "display" ? "plot display: only the Linea app knows what is on screen; use extents or window X0,Y0 X1,Y1" : "plot window: give two corners");
+    b = opts.window; const W = b; // keep objects that reach into the window; the rest is clipped away on paper
+    ents = ents.filter((e) => { const q = bbox([e]); return !!q && q.x1 >= W.x0 && q.x0 <= W.x1 && q.y1 >= W.y0 && q.y0 <= W.y1; });
+  }
+  if (!ents.length) { // an empty sheet helps no one: say why instead
+    const hidden = all.filter((e) => !plots(dwg, e)).length;
+    throw new Error(!all.length ? "plot: the drawing is empty" : area !== "extents" && hidden < all.length ? "plot: nothing in that area. Zoom to the drawing or plot extents" : `plot: nothing to print. ${hidden} objects are on layers that are off or set to No plot (Layers panel)`);
+  }
+  b = b ?? { x0: 0, y0: 0, x1: 100, y1: 100 };
   const w = b.x1 - b.x0 || 1, h = b.y1 - b.y0 || 1;
   let [pw, ph] = PAPERS[opts.paper ?? "A3"] ?? PAPERS.A3;
   const orient = opts.orientation ?? "auto";
@@ -135,7 +157,12 @@ export function plotPDF(dwg: Drawing, opts: PlotOptions = {}): { pdf: string; in
   const ox = margin + areaW / 2, oy = margin + tb + areaH / 2;
   const c: string[] = ["1 J 1 j"];
   // Model space plots with LTSCALE as is: a pattern unit is a drawing unit.
-  emitEntities(c, dwg, ents, { X: (p) => ((p.x - cx) * k + ox) * PT, Y: (p) => ((p.y - cy) * k + oy) * PT, k, dashMm: k });
+  const X = (p: Pt) => ((p.x - cx) * k + ox) * PT, Y = (p: Pt) => ((p.y - cy) * k + oy) * PT;
+  // Clip to the printable area, and to the window when there is one, so nothing spills over the frame or title strip.
+  const clip = area === "extents" ? { x0: margin, y0: margin + tb, x1: pw - margin, y1: ph - margin } : { x0: Math.max(margin, (b.x0 - cx) * k + ox), y0: Math.max(margin + tb, (b.y0 - cy) * k + oy), x1: Math.min(pw - margin, (b.x1 - cx) * k + ox), y1: Math.min(ph - margin, (b.y1 - cy) * k + oy) };
+  c.push(`q ${n(clip.x0 * PT)} ${n(clip.y0 * PT)} ${n((clip.x1 - clip.x0) * PT)} ${n((clip.y1 - clip.y0) * PT)} re W n`);
+  emitEntities(c, dwg, ents, { X, Y, k, dashMm: k });
+  c.push("Q");
   // Frame and title block
   const fr = (x: number, y: number) => `${n(x * PT)} ${n(y * PT)}`;
   c.push("0 0 0 RG 0 0 0 rg 0.6 w", `${fr(margin / 2, margin / 2)} ${n((pw - margin) * PT)} ${n((ph - margin) * PT)} re S`);
@@ -144,7 +171,7 @@ export function plotPDF(dwg: Drawing, opts: PlotOptions = {}): { pdf: string; in
   c.push(`BT /F2 11 Tf ${fr(margin, margin / 2 + tb / 2 - 1)} Td ${pdfStr(title)} Tj ET`);
   c.push(`BT /F1 8 Tf ${fr(pw / 2, margin / 2 + tb / 2 - 1)} Td ${pdfStr(`Scale ${scaleLabel}   Units ${dwg.units}   ${opts.paper ?? "A3"}`)} Tj ET`);
   c.push(`BT /F1 7 Tf ${fr(pw - margin - 38, margin / 2 + tb / 2 - 1)} Td ${pdfStr("Drawn in Linea")} Tj ET`);
-  return { pdf: pdfFile(pw, ph, c.join("\n")), info: `${opts.paper ?? "A3"} ${pw > ph ? "landscape" : "portrait"}, scale ${scaleLabel}` };
+  return { pdf: pdfFile(pw, ph, c.join("\n")), info: `${area}, ${opts.paper ?? "A3"} ${pw > ph ? "landscape" : "portrait"}, scale ${scaleLabel}` };
 }
 
 /** Plot a layout at 1:1 on its own sheet: viewports show model space at their scales, clipped to their frames. */
