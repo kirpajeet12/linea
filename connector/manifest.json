@@ -1,0 +1,40 @@
+{
+  "manifest_version": "0.2",
+  "name": "linea",
+  "display_name": "Linea CAD",
+  "version": "0.4.0",
+  "description": "Let Claude draw live in Linea, the free CAD app. Opens and saves DXF, opens DWG, plots PDF and runs AutoLISP.",
+  "long_description": "Linea is free 2D CAD (GPL-3.0-or-later). This extension runs a small local server on your computer that opens Linea in your browser at http://127.0.0.1:5179 and lets Claude draw in it: lines, arcs, text, dimensions, hatches, blocks and layouts. It can open DXF and DWG files from your disk and save DXF, SVG and PDF. It only listens on 127.0.0.1 and sends nothing to the internet, except fetching the DWG reader the first time you open a DWG.",
+  "author": { "name": "Linea", "url": "https://linea.getcrewbrew.com" },
+  "homepage": "https://linea.getcrewbrew.com/connect.html",
+  "documentation": "https://linea.getcrewbrew.com/connect.html",
+  "support": "https://github.com/kirpajeet12/linea/issues",
+  "repository": { "type": "git", "url": "https://github.com/kirpajeet12/linea" },
+  "license": "GPL-3.0-or-later",
+  "icon": "icon.png",
+  "keywords": ["cad", "dxf", "dwg", "drafting", "autolisp"],
+  "server": {
+    "type": "node",
+    "entry_point": "linea-bridge.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/linea-bridge.mjs"]
+    }
+  },
+  "tools": [
+    { "name": "linea_draw", "description": "Run Linea commands to draw or edit the drawing" },
+    { "name": "linea_get_drawing", "description": "Read the current drawing" },
+    { "name": "linea_clear", "description": "Start a new empty drawing" },
+    { "name": "linea_open_dxf", "description": "Open a DXF file from disk" },
+    { "name": "linea_open_dwg", "description": "Open a DWG file from disk" },
+    { "name": "linea_save_dxf", "description": "Save the drawing as DXF" },
+    { "name": "linea_save_svg", "description": "Save the drawing as SVG" },
+    { "name": "linea_save_pdf", "description": "Plot the drawing to PDF" },
+    { "name": "linea_run_lisp", "description": "Run AutoLISP code in Linea" },
+    { "name": "linea_command_reference", "description": "List Linea's drawing commands" }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}

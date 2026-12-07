@@ -2,3 +2,4 @@ node_modules/
 scratch/
 dist/libredwg/
 src-tauri/target/
+connector/out/
