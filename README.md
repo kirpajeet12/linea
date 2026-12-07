@@ -18,15 +18,28 @@ npm test             # DXF round-trip and command tests (add .dxf paths to test 
 
 Open `dist/index.html` (or `dist/linea-standalone.html`) in a browser, no server needed.
 
-## Let Claude draw live
+## Let Claude (or a local AI model) draw live
 
-```bash
-claude mcp add linea -- node /absolute/path/to/linea/dist/linea-bridge.mjs
-```
+Step-by-step guide for every app: **[linea.getcrewbrew.com/connect.html](https://linea.getcrewbrew.com/connect.html)**.
 
-Then ask Claude: "Draw a 200 x 120 mm mounting plate with four 12 mm holes 20 mm in from each corner, and dimension it." The bridge opens Linea at http://127.0.0.1:5179 and the drawing appears as Claude works. Claude Desktop: add the same command under `mcpServers` in its config.
+- **Claude Desktop:** download [Linea.mcpb](https://linea.getcrewbrew.com/downloads/Linea.mcpb), double-click it and click Install. It runs on Claude Desktop's own Node.js, so nothing else is needed.
+- **Claude Code** (from a clone, after `npm run build`):
 
-Tools Claude gets: `linea_draw`, `linea_get_drawing`, `linea_open_dxf`, `linea_open_dwg`, `linea_save_dxf`, `linea_save_pdf`, `linea_save_svg`, `linea_clear`, `linea_command_reference`.
+  ```bash
+  claude mcp add --scope user linea -- node /absolute/path/to/linea/dist/linea-bridge.mjs
+  ```
+
+- **Cursor, LM Studio, Ollama (through [ollmcp](https://github.com/jonigl/mcp-client-for-ollama)) and other MCP apps:** add this to the app's `mcp.json`. Local models need tool calling (Qwen 2.5/3 7B+, Llama 3.1 8B).
+
+  ```json
+  { "mcpServers": { "linea": { "command": "node", "args": ["/absolute/path/to/linea/dist/linea-bridge.mjs"] } } }
+  ```
+
+Then ask: "Draw a 200 x 120 mm mounting plate with four 12 mm holes 20 mm in from each corner, and dimension it." The bridge opens Linea at http://127.0.0.1:5179 and the drawing appears as the AI works. The installed desktop app doesn't include the bridge; the connector carries the browser build of Linea.
+
+`npm run build && npm run build:connector` packs `connector/out/Linea.mcpb` and `connector/out/linea-claude-connector.zip` from `dist/` and `connector/` (manifest, icon, README).
+
+Tools Claude gets: `linea_draw`, `linea_get_drawing`, `linea_open_dxf`, `linea_open_dwg`, `linea_save_dxf`, `linea_save_pdf`, `linea_save_svg`, `linea_clear`, `linea_run_lisp`, `linea_command_reference`.
 
 The bridge only listens on 127.0.0.1, refuses requests from other websites, and needs a custom header on its API.
 

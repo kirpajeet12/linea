@@ -12,6 +12,7 @@
     "typecheck": "tsc -p .",
     "bridge": "node dist/linea-bridge.mjs",
     "build:desktop": "node build.mjs && node scripts-desktop.mjs",
+    "build:connector": "node scripts-connector.mjs",
     "tauri": "tauri"
   },
   "license": "GPL-3.0-or-later",
