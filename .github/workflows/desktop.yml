@@ -39,7 +39,7 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci
       - run: npm test
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Official installers ask for the free registration key; source builds don't.
