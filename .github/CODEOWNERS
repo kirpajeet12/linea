@@ -1,0 +1,6 @@
+# Every change needs a review from the maintainer.
+* @kirpajeet12
+# Security-sensitive areas: licence check, desktop permissions, the local bridge, CI and releases.
+/src-tauri/ @kirpajeet12
+/src/bridge.ts @kirpajeet12
+/.github/ @kirpajeet12

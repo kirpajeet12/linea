@@ -1,0 +1,1 @@
+All instructions for AI coding agents working on Linea are in [AGENTS.md](../AGENTS.md) at the repository root. Read it first: build and test commands, code map, how to add a command, and the rules PRs must follow.

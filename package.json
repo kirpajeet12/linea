@@ -1,0 +1,30 @@
+{
+  "name": "linea-cad",
+  "version": "0.4.0",
+  "description": "Linea: low-cost 2D CAD in the browser that Claude can draw in. Opens and saves DXF.",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/dxf.test.mjs && node test/lisp.test.mjs && node test/layout.test.mjs",
+    "typecheck": "tsc -p .",
+    "bridge": "node dist/linea-bridge.mjs",
+    "build:desktop": "node build.mjs && node scripts-desktop.mjs",
+    "tauri": "tauri"
+  },
+  "license": "GPL-3.0-or-later",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.0.0",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mlightcad/libredwg-web": "^0.9.10"
+  }
+}
