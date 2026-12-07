@@ -34,7 +34,8 @@ export const HELP = `Commands (points: x,y  @dx,dy  @len<angle):
   layout [NAME|model]   layout new [NAME] [A3] [portrait]   layout delete|rename|paper ...
   mview [corner1 corner2] [1:50] [center x,y]   vpscale 1:50   vplock on|off   vpcenter x,y   (in a layout)
   titleblock ["project"] ["sheet title"] ["sheet no"] ["drawn by"]     save [r12]
-  plot [A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D] [fit|1:100] [portrait|landscape] ["title"]  (PDF)
+  plot [display|extents|window x0,y0 x1,y1] [A4|A3|A2|A1|A0|LETTER|TABLOID|ANSI-C|ANSI-D] [fit|1:100] [portrait|landscape] ["title"]  (PDF)
+  plot layout NAME   (a layout sheet at 1:1; plain plot in a layout tab prints that sheet)
   select all | layer NAME | last | none     delete      erase all
   units mm|cm|m|in|ft          zoom extents (ze)   undo   redo   help
 AutoLISP (command line or LISP tab): (expressions)   appload   !variable   NAME of a loaded (defun c:NAME ...)`;

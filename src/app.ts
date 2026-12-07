@@ -930,23 +930,45 @@ function renderTabs() {
 }
 
 // ---------- PDF plotting ----------
+/** The model-space rectangle on screen right now (top view only), for plotting the display. */
+function screenWindow() {
+  if (dwg.layout()) throw new Error("plot display: switch to the Model tab, or plot this layout");
+  if (view3d !== "top") throw new Error("plot display: switch to the Top view first");
+  const a = toW(0, H), b = toW(W, 0); return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+}
 function doPlot(o: PlotOptions) {
-  const L = o.layout ? dwg.layout(o.layout) : dwg.layout();
+  // Inside a layout tab a plain `plot` prints that sheet; asking for an area prints model space instead.
+  const L = o.layout ? dwg.layout(o.layout) : o.area ? undefined : dwg.layout();
   if (o.layout && !L) throw new Error(`plot: no layout called ${o.layout}`);
+  if (o.area === "display") o = { ...o, window: screenWindow() };
   const { pdf, info } = L ? plotLayout(dwg, L) : plotPDF(dwg, { title: fileName.replace(/\.\w+$/, ""), ...o });
   download(fileName.replace(/\.\w+$/, "") + ".pdf", pdf, "application/pdf"); return `PDF ${info}`;
 }
 ctx.plot = (args) => doPlot(parsePlotArgs(args));
 function openPlotDialog() {
-  if (dwg.layout()) { try { log(doPlot({})); } catch (err) { log((err as Error).message, true); } return; } // a layout already knows its sheet
   const d = $("#plotDlg"); d.hidden = false;
   const sel = $<HTMLSelectElement>("#plotPaper"); if (!sel.options.length) sel.innerHTML = Object.keys(PAPERS).map((p) => `<option ${p === "A3" ? "selected" : ""}>${p}</option>`).join("");
+  // What to plot: on-screen view (model tab only), the whole drawing, or a layout sheet. A layout tab defaults to its sheet.
+  const cur = dwg.layout(), esc = (s: string) => s.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  $<HTMLSelectElement>("#plotArea").innerHTML = (cur ? "" : `<option value="display" selected>Display (what you see now)</option>`) + `<option value="extents">Extents (the whole drawing)</option>`
+    + dwg.layouts.map((l) => `<option value="layout:${esc(l.name)}" ${cur?.name === l.name ? "selected" : ""}>Layout: ${esc(l.name)} (${esc(l.paper)}, 1:1)</option>`).join("");
+  syncPlotDialog();
   $<HTMLInputElement>("#plotTitle").value = fileName.replace(/\.\w+$/, "");
 }
+/** A layout already knows its sheet and scale, so those choices are off for it. */
+function syncPlotDialog() {
+  const isLayout = $<HTMLSelectElement>("#plotArea").value.startsWith("layout:");
+  for (const id of ["#plotPaper", "#plotOrient", "#plotScale", "#plotTitle"]) $<HTMLInputElement>(id).disabled = isLayout;
+}
+$("#plotArea").addEventListener("change", syncPlotDialog);
 $("#plotGo").addEventListener("click", () => {
-  const sc = $<HTMLSelectElement>("#plotScale").value;
-  const msg = doPlot({ paper: $<HTMLSelectElement>("#plotPaper").value, orientation: $<HTMLSelectElement>("#plotOrient").value as PlotOptions["orientation"], scale: sc === "fit" ? "fit" : Number(sc), title: $<HTMLInputElement>("#plotTitle").value || undefined });
-  log(msg); $("#plotDlg").hidden = true;
+  const sc = $<HTMLSelectElement>("#plotScale").value, area = $<HTMLSelectElement>("#plotArea").value;
+  try {
+    const msg = area.startsWith("layout:") ? doPlot({ layout: area.slice(7) })
+      : doPlot({ area: area as PlotOptions["area"], paper: $<HTMLSelectElement>("#plotPaper").value, orientation: $<HTMLSelectElement>("#plotOrient").value as PlotOptions["orientation"], scale: sc === "fit" ? "fit" : Number(sc), title: $<HTMLInputElement>("#plotTitle").value || undefined });
+    log(msg); $("#plotDlg").hidden = true;
+  } catch (err) { log((err as Error).message, true); $("#plotMsg").textContent = (err as Error).message; return; }
+  $("#plotMsg").textContent = "";
 });
 $("#plotCancel").addEventListener("click", () => ($("#plotDlg").hidden = true));
 
@@ -1002,7 +1024,8 @@ async function handleJob(job: { kind: string; payload?: any }) {
       const r = await runLisp(String(job.payload.code), false); if (job.payload.zoom) zoomExtents();
       return { ok: r.ok, value: r.value, output: lispTranscript.slice(start).trim(), objects: dwg.entities.length };
     }
-    case "pdf": return { pdf: plotPDF(dwg, { title: fileName.replace(/\.\w+$/, ""), ...parsePlotArgs(job.payload?.args ?? []) }).pdf };
+    case "pdf": { const o = parsePlotArgs(job.payload?.args ?? []); if (o.area === "display") o.window = screenWindow();
+      return { pdf: plotPDF(dwg, { title: fileName.replace(/\.\w+$/, ""), ...o }).pdf }; }
     case "clear": commit(() => dwg.clear()); sel.clear(); fileName = "Untitled.dxf"; changed(); return { ok: true };
     case "open_dwg": {
       const bin = Uint8Array.from(atob(job.payload.b64), (ch) => ch.charCodeAt(0));

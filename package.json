@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/dxf.test.mjs && node test/lisp.test.mjs && node test/layout.test.mjs",
+    "test": "node test/dxf.test.mjs && node test/lisp.test.mjs && node test/layout.test.mjs && node test/plot.test.mjs",
     "typecheck": "tsc -p .",
     "bridge": "node dist/linea-bridge.mjs",
     "build:desktop": "node build.mjs && node scripts-desktop.mjs",

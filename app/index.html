@@ -120,11 +120,13 @@ dim 0,0 6000,0 -600 150"></textarea>
 <div class="dlg" id="plotDlg" hidden>
   <div class="box">
     <h3>Print to PDF</h3>
+    <label>What to plot <select id="plotArea"></select></label>
     <label>Paper <select id="plotPaper"></select></label>
     <label>Orientation <select id="plotOrient"><option value="auto">Auto</option><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
     <label>Scale <select id="plotScale"><option value="fit">Fit to paper</option><option value="1">1:1</option><option value="2">1:2</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option><option value="200">1:200</option><option value="500">1:500</option><option value="1000">1:1000</option></select></label>
     <label>Title <input id="plotTitle" /></label>
-    <p class="muted">Scale is 1:N in your drawing units. White lines print black.</p>
+    <p class="muted">Display prints what is on screen now, so zoom to the part you want first. Scale is 1:N in your drawing units. White lines print black.</p>
+    <p class="err" id="plotMsg"></p>
     <div class="row"><button id="plotGo" class="primary">Create PDF</button><button id="plotCancel">Cancel</button></div>
   </div>
 </div>

@@ -86,6 +86,8 @@ textarea#script { min-height: 170px; resize: vertical; font-family: ui-monospace
 .dlg .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(360px, 92vw); display: flex; flex-direction: column; gap: 10px; }
 .dlg h3 { margin: 0 0 4px; font-size: 15px; }
 .dlg label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; color: var(--muted); }
+.dlg .err { color: var(--err); margin: 0; min-height: 0; } .dlg .err:empty { display: none; }
+.dlg select:disabled, .dlg input:disabled { opacity: .45; }
 .dlg select { background: #0c0f13; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; }
 .views { display: inline-flex; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--line); }
 /* desktop licence activation */
