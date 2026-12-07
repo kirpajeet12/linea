@@ -20,7 +20,7 @@ serde_json = "1"
 base64 = "0.22"
 ed25519-dalek = "2"
 sha2 = "0.10"
-machine-uid = "0.5"
+machine-uid = "0.6"
 ureq = { version = "2", features = ["json"] }
 
 [profile.release]
