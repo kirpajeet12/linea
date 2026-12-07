@@ -1,0 +1,29 @@
+// A small house plan drawn with Linea commands (mm). Shows what Claude sends.
+export const SAMPLE = `units mm
+layer WALLS 7
+pline 0,0 12000,0 12000,8000 0,8000 close
+pline 200,200 11800,200 11800,7800 200,7800 close
+line 5000,200 5000,3600
+line 5000,4500 5000,7800
+line 5000,4800 11800,4800
+layer DOORS 3
+arc 5000,3600 900 90 180
+line 5000,3600 4100,3600
+arc 7000,4800 900 270 360
+line 7000,4800 7000,3900
+layer WINDOWS 4
+rect 1500,-100 1500 400
+rect 8000,7700 2000 400
+rect 11700,1500 400 1800
+layer FURNITURE 8
+rect 1000,5200 2000 1800
+circle 8400,2400 600
+rect 9800,6000 1400 900
+layer TEXT 2
+text 1500,2400 300 "LIVING"
+text 7200,6200 300 "BEDROOM"
+text 7300,1200 300 "KITCHEN"
+layer DIMS 1
+dim 0,0 12000,0 -900 250
+dim 12000,0 12000,8000 -900 250
+layer WALLS`;

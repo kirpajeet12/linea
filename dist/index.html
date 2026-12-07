@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Linea · CAD that draws with you</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M5 26 L16 5 L27 26" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="19" r="3" fill="#ff8a3d"/></svg><span>Linea</span></div>
+  <nav class="menu">
+    <button data-act="new" title="New drawing">New</button>
+    <button data-act="open" title="Open DXF or DWG (Ctrl+O)">Open…</button>
+    <button data-act="save" title="Save as DXF (Ctrl+S)">Save DXF</button>
+    <button data-act="pdf" title="Print to PDF at scale">Print PDF</button>
+    <button data-act="svg" title="Export SVG">Export SVG</button>
+    <span class="sep"></span>
+    <button data-act="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button data-act="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button data-act="zoomext" title="Zoom extents (Z then E, or Home)">Fit</button>
+    <button data-act="sample" title="Load a sample floor plan">Sample</button>
+  </nav>
+  <div class="file" id="fileName">Untitled.dxf</div>
+  <input type="file" id="fileInput" accept=".dxf,.DXF,.dwg,.DWG" hidden />
+</header>
+
+<aside class="tools" id="tools">
+  <button data-tool="select" title="Select (Esc)">⬚<small>Select</small></button>
+  <button data-tool="line" title="Line (L)">╱<small>Line</small></button>
+  <button data-tool="pline" title="Polyline (P)">⌇<small>Pline</small></button>
+  <button data-tool="rect" title="Rectangle (R)">▭<small>Rect</small></button>
+  <button data-tool="circle" title="Circle (C)">◯<small>Circle</small></button>
+  <button data-tool="arc" title="Arc, 3 points (A)">◠<small>Arc</small></button>
+  <button data-tool="text" title="Text (T)">T<small>Text</small></button>
+  <button data-tool="dim" title="Dimension (D)">↔<small>Dim</small></button>
+  <button data-tool="hatch" title="Hatch: click inside a closed area (H)">▦<small>Hatch</small></button>
+  <hr />
+  <button data-tool="trim" title="Trim (TR)">✂<small>Trim</small></button>
+  <button data-tool="extend" title="Extend (EX)">⇥<small>Extend</small></button>
+  <button data-tool="offset" title="Offset (O)">⫽<small>Offset</small></button>
+  <button data-tool="fillet" title="Fillet (F)">◜<small>Fillet</small></button>
+  <hr />
+  <button data-tool="move" title="Move selection (M)">✥<small>Move</small></button>
+  <button data-tool="copy" title="Copy selection (Shift+C)">⧉<small>Copy</small></button>
+  <button data-tool="measure" title="Measure distance (Shift+M)">📏<small>Measure</small></button>
+  <button data-tool="pan" title="Pan (middle mouse or Space+drag)">✋<small>Pan</small></button>
+</aside>
+
+<main class="stage">
+  <canvas id="cv"></canvas>
+  <div class="hint" id="hint"></div>
+  <div class="ltabs" id="ltabs" title="Model space and layouts (sheets). Double-click a layout to rename it."></div>
+</main>
+
+<aside class="side">
+  <div class="tabs">
+    <button data-tab="claude" class="on">Claude</button>
+    <button data-tab="layers">Layers</button>
+    <button data-tab="blocks">Blocks</button>
+    <button data-tab="props">Properties</button>
+    <button data-tab="lisp">LISP</button>
+  </div>
+  <section id="tab-claude" class="tab on">
+    <div class="bridge"><span class="dot" id="bridgeDot"></span><span id="bridgeText">Claude bridge: offline</span></div>
+    <p class="muted">Ask Claude in Claude Code or Claude Desktop (with the Linea bridge) and it draws here live. Or paste Linea commands below.</p>
+    <textarea id="script" spellcheck="false" placeholder="layer WALLS 7
+rect 0,0 6000 4000
+layer DOORS 3
+arc 900,0 900 0 90
+dim 0,0 6000,0 -600 150"></textarea>
+    <div class="row"><button id="runScript" class="primary">Run ▶</button><button id="copyPrompt">Copy Claude prompt</button><button id="showHelp">Commands</button></div>
+    <pre id="scriptOut" class="out"></pre>
+  </section>
+  <section id="tab-layers" class="tab">
+    <div id="curProps" class="curprops"></div>
+    <div class="row"><input id="newLayer" placeholder="New layer name" /><button id="addLayer">Add</button></div>
+    <ul id="layerList" class="layers"></ul>
+  </section>
+  <section id="tab-lisp" class="tab">
+    <p class="muted">Run AutoLISP. Load .lsp files, then type a command's name at the command line. You can also type <code>(expressions)</code> there, or <code>appload</code>. Programs run sandboxed: no disk or network access.</p>
+    <div class="row"><button id="lspLoad" class="primary">Load .lsp…</button><button id="lspExamples">Examples</button></div>
+    <input type="file" id="lspInput" accept=".lsp,.LSP,.mnl,.txt" multiple hidden />
+    <ul id="lspFiles" class="layers"></ul>
+    <textarea id="lspCode" spellcheck="false" placeholder="(defun c:hello ()
+  (princ &quot;Hello from Linea LISP&quot;)
+  (princ))
+(c:hello)"></textarea>
+    <div class="row"><button id="lspRun" class="primary">Run ▶</button><button id="lspClear">Clear output</button></div>
+    <pre id="lspOut" class="out"></pre>
+  <section id="tab-blocks" class="tab">
+    <p class="muted">Select objects, name the block, then click its base point. Redefining a name updates every copy.</p>
+    <div class="row"><input id="newBlock" placeholder="Block name" /><button id="makeBlock">Make block</button></div>
+    <div class="row"><button id="insertFile" title="Insert another DXF or DWG as a block">Insert file…</button><input type="file" id="blockFile" accept=".dxf,.dwg" hidden /></div>
+    <h4 class="sub">In this drawing</h4>
+    <ul id="blockList" class="layers blocks"></ul>
+    <h4 class="sub">My library <span class="muted">(kept on this computer, for any drawing)</span></h4>
+    <ul id="libList" class="layers blocks"></ul>
+  </section>
+  <section id="tab-props" class="tab">
+    <div id="props" class="props muted">Nothing selected.</div>
+  </section>
+</aside>
+
+<footer class="bottom">
+  <div class="cmd">
+    <pre id="log" class="log"></pre>
+    <div class="prompt"><span id="promptLabel">Command:</span><input id="cmd" autocomplete="off" spellcheck="false" placeholder="type a command, e.g. line 0,0 100,0 @0,50  (help)" /></div>
+  </div>
+  <div class="status">
+    <span id="coords">0, 0</span>
+    <button class="tog on" data-tog="snap" title="Object snap (F3)">SNAP</button>
+    <button class="tog on" data-tog="grid" title="Grid (F7)">GRID</button>
+    <button class="tog" data-tog="ortho" title="Ortho (F8)">ORTHO</button>
+    <button class="tog on" data-tog="lwt" title="Show lineweights">LWT</button>
+    <span class="views"><button class="tog on" data-view="top" title="Plan view (edit here)">TOP</button><button class="tog" data-view="front" title="Front view">FRONT</button><button class="tog" data-view="right" title="Right view">RIGHT</button><button class="tog" data-view="se" title="3D view from south-east">3D</button></span>
+    <span id="unitsLbl">mm</span>
+  </div>
+</footer>
+<div class="dlg" id="plotDlg" hidden>
+  <div class="box">
+    <h3>Print to PDF</h3>
+    <label>Paper <select id="plotPaper"></select></label>
+    <label>Orientation <select id="plotOrient"><option value="auto">Auto</option><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+    <label>Scale <select id="plotScale"><option value="fit">Fit to paper</option><option value="1">1:1</option><option value="2">1:2</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option><option value="200">1:200</option><option value="500">1:500</option><option value="1000">1:1000</option></select></label>
+    <label>Title <input id="plotTitle" /></label>
+    <p class="muted">Scale is 1:N in your drawing units. White lines print black.</p>
+    <div class="row"><button id="plotGo" class="primary">Create PDF</button><button id="plotCancel">Cancel</button></div>
+  </div>
+</div>
+<script src="linea.js"></script>
+</body>
+</html>

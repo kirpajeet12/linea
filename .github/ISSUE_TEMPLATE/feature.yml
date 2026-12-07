@@ -1,0 +1,23 @@
+name: Feature or command request
+description: A command, file feature or tool Linea is missing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to do
+      description: The drawing task, and how you would do it in AutoCAD, BricsCAD or another CAD program if you know.
+    validations: { required: true }
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: How it should work in Linea
+      description: Command name, options, what gets drawn or saved. A sample DXF helps a lot.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes, I (or my AI coding agent) will open a PR"
+        - "Maybe, with some pointers"
+        - "No, just suggesting it"

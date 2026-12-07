@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in Linea doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Linea did instead.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the attached drawing.dxf
+        2. Type `trim` and pick the red line
+        3. ...
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Linea version and where you run it
+      placeholder: 0.4.0 desktop on macOS 15 (Apple chip) / browser build in Chrome 140
+    validations: { required: true }
+  - type: textarea
+    id: file
+    attributes:
+      label: Drawing file
+      description: If a DXF or DWG triggers it, attach the smallest file that does (zip it if GitHub refuses the extension). Remove anything confidential first.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output
+      description: Browser dev tools console, or the terminal you started Linea from.
+      render: text

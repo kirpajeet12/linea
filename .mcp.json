@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "linea": { "command": "node", "args": ["dist/linea-bridge.mjs"] }
+  }
+}
