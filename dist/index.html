@@ -62,15 +62,34 @@
     <button data-tab="lisp">LISP</button>
   </div>
   <section id="tab-claude" class="tab on">
-    <div class="bridge"><span class="dot" id="bridgeDot"></span><span id="bridgeText">Claude bridge: offline</span></div>
-    <p class="muted">Ask Claude in Claude Code or Claude Desktop (with the Linea bridge) and it draws here live. Or paste Linea commands below.</p>
-    <textarea id="script" spellcheck="false" placeholder="layer WALLS 7
+    <div class="chat" id="chat">
+      <div class="chat-empty" id="chatEmpty">
+        <b>Ask Claude to draw, edit or explain.</b>
+        <span>"Draw a 6 by 4 m room with a 900 door and dimensions"<br />"Put all the text on a TEXT layer"<br />"What is this drawing? Anything wrong with it?"</span>
+      </div>
+    </div>
+    <div class="chat-input">
+      <textarea id="ask" rows="3" spellcheck="true" placeholder="Ask Claude about this drawing… (Enter to send, Shift+Enter for a new line)"></textarea>
+      <div class="row"><button id="askSend" class="primary">Send</button><button id="askStop" hidden>Stop</button><button id="askNew" title="Start a new conversation">New chat</button><button id="askSettings" title="API key and model">⚙</button></div>
+    </div>
+    <div class="claude-settings" id="claudeSettings" hidden>
+      <p class="muted">Linea talks to Claude with your own Anthropic API key. It is kept on this computer only and sent only to Anthropic. Get one at console.anthropic.com (API usage is billed by Anthropic, separately from a claude.ai plan).</p>
+      <input id="claudeKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" />
+      <div class="row"><select id="claudeModel"></select><select id="claudeEffort" title="How hard Claude thinks"><option value="low">Quick</option><option value="medium" selected>Normal</option><option value="high">Thorough</option></select></div>
+      <div class="row"><button id="claudeSave" class="primary">Save</button><button id="claudeForget">Forget key</button></div>
+    </div>
+    <details class="more">
+      <summary>Claude Code / Desktop bridge and command scripts</summary>
+      <div class="bridge"><span class="dot" id="bridgeDot"></span><span id="bridgeText">Claude bridge: offline</span></div>
+      <p class="muted">Ask Claude in Claude Code or Claude Desktop (with the Linea bridge) and it draws here live. Or paste Linea commands below.</p>
+      <textarea id="script" spellcheck="false" placeholder="layer WALLS 7
 rect 0,0 6000 4000
 layer DOORS 3
 arc 900,0 900 0 90
 dim 0,0 6000,0 -600 150"></textarea>
-    <div class="row"><button id="runScript" class="primary">Run ▶</button><button id="copyPrompt">Copy Claude prompt</button><button id="showHelp">Commands</button></div>
-    <pre id="scriptOut" class="out"></pre>
+      <div class="row"><button id="runScript" class="primary">Run ▶</button><button id="copyPrompt">Copy Claude prompt</button><button id="showHelp">Commands</button></div>
+      <pre id="scriptOut" class="out"></pre>
+    </details>
   </section>
   <section id="tab-layers" class="tab">
     <div id="curProps" class="curprops"></div>

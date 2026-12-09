@@ -20,6 +20,7 @@ import { newLayout } from "./layout";
 import { plotLayout } from "./pdf";
 import { writeDXF2000 } from "./dxf2000";
 import { useLinetype, lwName } from "./commands";
+import { LineaAssistant, MODELS, Effort } from "./assistant";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const cv = $<HTMLCanvasElement>("#cv"); const g = cv.getContext("2d")!;
@@ -962,6 +963,96 @@ $("#copyPrompt").addEventListener("click", async () => {
 });
 $("#showHelp").addEventListener("click", () => ($("#scriptOut").textContent = HELP));
 
+/** The open drawing as plain JSON, for the bridge and the in-app Claude. */
+function drawingInfo(limit: number, layer?: string) {
+  const ents = layer ? dwg.entities.filter((e) => e.layer.toUpperCase() === layer.toUpperCase()) : dwg.entities;
+  return { units: dwg.units, current: dwg.current, layers: dwg.layers, space: dwg.space, layouts: dwg.layouts.map((l) => ({ name: l.name, paper: l.paper, w: l.w, h: l.h })), ltscale: dwg.ltscale, linetypes: dwg.linetypes, extents: bbox(dwg.entities), entities: ents.slice(0, limit), total: ents.length, selected: [...sel],
+    blocks: Object.values(dwg.blocks).filter((b) => !b.anon).map((b) => ({ name: b.name, base: b.base, objects: b.ents.length, attributes: b.ents.filter((x) => x.type === "text" && x.att).map((x) => (x as any).att.tag) })) };
+}
+
+// ---------- Claude in Linea (chat with tools, user's own API key) ----------
+type ClaudeCfg = { key: string; model: string; effort: Effort };
+const CFG_KEY = "linea.claude";
+let claudeCfg: ClaudeCfg = { key: "", model: MODELS[0].id, effort: "medium" };
+try { Object.assign(claudeCfg, JSON.parse(localStorage.getItem(CFG_KEY) ?? "{}")); } catch {}
+let assistant: LineaAssistant | null = null;
+const fmtN = (v: number) => (Math.abs(v) >= 1000 ? v.toFixed(0) : +v.toFixed(3)).toString();
+const claudeHost = {
+  run: (commands: string) => { const r = runScript(ctx, commands); return { ok: r.ok, results: r.results.map((x) => ({ line: x.line, ok: x.ok, msg: x.msg })), objects: dwg.entities.length }; },
+  lisp: async (code: string) => { const start = lispTranscript.length; const r = await runLisp(code, false); return { ok: r.ok, value: r.value, output: lispTranscript.slice(start).trim(), objects: dwg.entities.length }; },
+  info: drawingInfo,
+  summary: () => {
+    const b = bbox(dwg.entities), counts: Record<string, number> = {};
+    for (const e of dwg.entities) counts[e.layer] = (counts[e.layer] ?? 0) + 1;
+    return [`file ${fileName}`, `units ${dwg.units}`, `space ${dwg.space === MODEL ? "Model" : dwg.space}`, `current layer ${dwg.current}`,
+      `${dwg.entities.length} objects`, b ? `extents ${fmtN(b.x0)},${fmtN(b.y0)} to ${fmtN(b.x1)},${fmtN(b.y1)}` : "empty",
+      `layers ${dwg.layers.map((l) => `${l.name}(${counts[l.name] ?? 0})`).join(" ")}`, sel.size ? `selected ids ${[...sel].slice(0, 50).join(",")}` : "nothing selected"].join("; ");
+  },
+  picture: (fit: boolean) => {
+    if (fit) zoomExtents(); draw();
+    // Downscale: Claude reads a 1280 px picture as well as a 4K one, for far fewer tokens.
+    const k = Math.min(1, 1280 / Math.max(cv.width, cv.height)), c = document.createElement("canvas");
+    c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k); c.getContext("2d")!.drawImage(cv, 0, 0, c.width, c.height);
+    return c.toDataURL("image/png").split(",")[1];
+  },
+  beginGroup: () => dwg.beginGroup(), endGroup: () => dwg.endGroup(), changed: () => changed(),
+};
+function newAssistant() {
+  assistant = claudeCfg.key ? new LineaAssistant(claudeHost, { apiKey: claudeCfg.key, model: claudeCfg.model, effort: claudeCfg.effort }) : null;
+}
+newAssistant();
+function chatBubble(cls: string, text = "") {
+  $("#chatEmpty").hidden = true;
+  const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text; $("#chat").appendChild(d); scrollChat(); return d;
+}
+const scrollChat = () => { const c = $("#chat"); c.scrollTop = c.scrollHeight; };
+const TOOL_LABEL: Record<string, string> = { linea_commands: "Drawing", linea_lisp: "Running LISP", get_drawing: "Reading the drawing", view_drawing: "Looking at the drawing" };
+function showSettings(on = $("#claudeSettings").hidden) {
+  $("#claudeSettings").hidden = !on; if (!on) return;
+  const m = $<HTMLSelectElement>("#claudeModel"); if (!m.options.length) m.innerHTML = MODELS.map((x) => `<option value="${x.id}">${x.label}</option>`).join("");
+  m.value = claudeCfg.model; $<HTMLSelectElement>("#claudeEffort").value = claudeCfg.effort; $<HTMLInputElement>("#claudeKey").value = claudeCfg.key;
+}
+function saveClaudeCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(claudeCfg)); } catch {} }
+$("#askSettings").addEventListener("click", () => showSettings());
+$("#claudeSave").addEventListener("click", () => {
+  const key = $<HTMLInputElement>("#claudeKey").value.trim();
+  if (key && !/^sk-ant-/.test(key)) { log("That doesn't look like an Anthropic API key (they start with sk-ant-).", true); return; }
+  const history = assistant?.messages.slice() ?? [];
+  claudeCfg = { key, model: $<HTMLSelectElement>("#claudeModel").value, effort: $<HTMLSelectElement>("#claudeEffort").value as Effort };
+  saveClaudeCfg(); newAssistant(); assistant?.messages.push(...history); showSettings(false); log(key ? "Claude is ready." : "Claude key removed.");
+});
+$("#claudeForget").addEventListener("click", () => { claudeCfg.key = ""; saveClaudeCfg(); newAssistant(); $<HTMLInputElement>("#claudeKey").value = ""; log("Claude key removed from this computer."); });
+$("#askNew").addEventListener("click", () => { if (assistant?.busy) return; assistant?.reset(); $("#chat").querySelectorAll(".msg").forEach((x) => x.remove()); $("#chatEmpty").hidden = false; });
+$("#askStop").addEventListener("click", () => assistant?.stop());
+$<HTMLTextAreaElement>("#ask").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); askClaude(); } e.stopPropagation(); });
+$("#askSend").addEventListener("click", () => askClaude());
+async function askClaude() {
+  const box = $<HTMLTextAreaElement>("#ask"), text = box.value.trim();
+  if (!text || assistant?.busy) return;
+  if (!assistant) { showSettings(true); log("Add your Anthropic API key to use Claude in Linea.", true); return; }
+  box.value = ""; chatBubble("user", text);
+  const out = chatBubble("claude"); const wait = document.createElement("span"); wait.className = "thinking"; wait.textContent = "Thinking…"; out.appendChild(wait);
+  let para: Text | null = null;
+  $("#askSend").hidden = true; $("#askStop").hidden = false;
+  try {
+    await assistant.send(text, {
+      text: (d) => { wait.remove(); if (!para) { para = document.createTextNode(""); out.appendChild(para); } para.data += d; scrollChat(); },
+      tool: (name, input, result, ok) => {
+        wait.remove(); para = null;
+        const t = document.createElement("span"); t.className = "tool" + (ok ? "" : " bad");
+        const detail = typeof input.commands === "string" ? input.commands : typeof input.code === "string" ? input.code : "";
+        t.textContent = `${TOOL_LABEL[name] ?? name}${detail ? ":\n" + detail : ""}${ok ? "" : "\n" + result}`; t.title = result;
+        out.appendChild(t); scrollChat();
+      },
+    });
+    wait.remove(); if (!out.textContent) out.textContent = "Done.";
+  } catch (err) {
+    wait.remove(); out.classList.add("err");
+    const e = err as { status?: number; message?: string };
+    out.appendChild(document.createTextNode(e.status === 401 ? "\nYour API key was not accepted. Check it in ⚙." : e.status === 429 ? "\nClaude is busy or your API limit was reached. Try again in a minute." : `\n${e.message ?? String(err)}`));
+  } finally { $("#askSend").hidden = false; $("#askStop").hidden = true; }
+}
+
 // ---------- Claude bridge (local MCP server) ----------
 // When Linea is served by `linea-bridge` (or opened with ?bridge=http://localhost:5179),
 // it long-polls for jobs from Claude and posts results back.
@@ -992,8 +1083,7 @@ async function handleJob(job: { kind: string; payload?: any }) {
       log(`Claude ran ${r.results.length} command${r.results.length === 1 ? "" : "s"}`);
       return { ok: r.ok, results: r.results.map((x) => ({ line: x.line, ok: x.ok, msg: x.msg })), objects: dwg.entities.length };
     }
-    case "get": return { units: dwg.units, current: dwg.current, layers: dwg.layers, space: dwg.space, layouts: dwg.layouts.map((l) => ({ name: l.name, paper: l.paper, w: l.w, h: l.h })), ltscale: dwg.ltscale, linetypes: dwg.linetypes, extents: bbox(dwg.entities), entities: dwg.entities.slice(0, job.payload?.limit ?? 500), total: dwg.entities.length,
-      blocks: Object.values(dwg.blocks).filter((b) => !b.anon).map((b) => ({ name: b.name, base: b.base, objects: b.ents.length, attributes: b.ents.filter((x) => x.type === "text" && x.att).map((x) => (x as any).att.tag) })) };
+    case "get": return drawingInfo(job.payload?.limit ?? 500);
     case "export_dxf": return { dxf: job.payload?.version === "r12" ? writeDXF(dwg) : writeDXF2000(dwg), name: fileName };
     case "open_dxf": openDXFText(job.payload.text, job.payload.name ?? "drawing.dxf"); return { ok: true, objects: dwg.entities.length, layers: dwg.layers.length };
     case "svg": return { svg: toSVG() };
