@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/dxf.test.mjs && node test/lisp.test.mjs && node test/layout.test.mjs",
+    "test": "node test/dxf.test.mjs && node test/lisp.test.mjs && node test/layout.test.mjs && node test/assistant.test.mjs",
     "typecheck": "tsc -p .",
     "bridge": "node dist/linea-bridge.mjs",
     "build:desktop": "node build.mjs && node scripts-desktop.mjs",
@@ -25,6 +25,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@mlightcad/libredwg-web": "^0.9.10"
   }
 }

@@ -18,6 +18,12 @@ npm test             # DXF round-trip and command tests (add .dxf paths to test 
 
 Open `dist/index.html` (or `dist/linea-standalone.html`) in a browser, no server needed.
 
+
+## Claude inside Linea
+
+Open the **Claude** tab, click ⚙ and paste your own Anthropic API key (it stays on your computer and is sent only to Anthropic). Then ask in plain words: "draw a 6 by 4 m room with a door and dimensions", "move all text to a TEXT layer", "what is this drawing?". Claude reads the drawing, draws through Linea's own commands and AutoLISP, looks at the result, and everything it does in one answer is a single Undo.
+
+![Claude drawing a room inside Linea](docs/images/claude-in-linea.png)
 ## Let Claude draw live
 
 ```bash
