@@ -25,6 +25,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@mlightcad/libredwg-web": "^0.9.10"
+    "@mlightcad/libredwg-web": "^0.9.11"
   }
 }
