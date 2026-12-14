@@ -17,9 +17,9 @@
   "license": "GPL-3.0-or-later",
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "puppeteer-core": "^26.0.0",
+    "puppeteer-core": "^26.1.0",
     "typescript": "^7.0.2"
   },
   "private": true,
