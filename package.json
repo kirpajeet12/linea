@@ -16,11 +16,11 @@
   },
   "license": "GPL-3.0-or-later",
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
-    "@types/node": "^26.6.11",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "puppeteer-core": "^26.0.0",
-    "typescript": "^7.0.2"
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2"
   },
   "private": true,
   "type": "module",
